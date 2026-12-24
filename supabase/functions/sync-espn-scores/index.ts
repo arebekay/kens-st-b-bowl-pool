@@ -302,14 +302,42 @@ function scoreValue(c: any): number | null {
   const n = Number(c?.score);
   return c?.score !== undefined && c?.score !== null && c?.score !== "" && Number.isFinite(n) ? n : null;
 }
-async function fetchDate(date: string): Promise<{date:string;events:any[]}> {
+async function fetchDate(date: string): Promise<{date:string;events:any[];source:string}> {
   const compact = date.replace(/-/g, "");
-  const url = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${compact}&seasontype=3&groups=80&limit=500`;
-  const response = await fetch(url, { headers: { "Accept": "application/json" } });
-  if (!response.ok) throw new Error(`ESPN returned HTTP ${response.status} for ${date}`);
-  const data = await response.json();
-  if (!Array.isArray(data?.events)) throw new Error(`ESPN response for ${date} did not include an events list`);
-  return { date, events: data.events };
+  const urls = [
+    `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${compact}&groups=80&limit=500`,
+    `https://site.web.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${compact}&groups=80&limit=500`,
+    `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${compact}&seasontype=3&limit=500`,
+  ];
+  const errors: string[] = [];
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, {
+        headers: {
+          "Accept": "application/json, text/plain, */*",
+          "User-Agent": "Mozilla/5.0 (compatible; BowlPoolScoreboard/1.0)",
+          "Referer": "https://www.espn.com/college-football/scoreboard",
+        },
+      });
+      const bodyText = await response.text();
+      if (!response.ok) {
+        errors.push(`${new URL(url).host} HTTP ${response.status}: ${bodyText.slice(0,120)}`);
+        continue;
+      }
+      let data: any;
+      try { data = JSON.parse(bodyText); }
+      catch { errors.push(`${new URL(url).host} returned non-JSON: ${bodyText.slice(0,120)}`); continue; }
+      if (!Array.isArray(data?.events)) {
+        errors.push(`${new URL(url).host} returned no events array`);
+        continue;
+      }
+      console.log("[espn-sync] fetch success", JSON.stringify({date,urlHost:new URL(url).host,eventCount:data.events.length}));
+      return { date, events: data.events, source: new URL(url).host };
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  throw new Error(`ESPN fetch failed for ${date}: ${errors.join(" | ")}`);
 }
 
 Deno.serve(async (req: Request) => {
@@ -361,7 +389,8 @@ Deno.serve(async (req: Request) => {
 
   const failures: string[] = [];
   const completedDates: string[] = [];
-  const dateDiagnostics: Array<{date:string;eventCount:number;matchedGames:number}> = [];
+  const dateDiagnostics: Array<{date:string;eventCount:number;matchedGames:number;source?:string}> = [];
+  console.log("[espn-sync] start", JSON.stringify({today,dates,checkedDates:Object.keys(checkedDates)}));
   let cursor = 0;
   const workers = Array.from({length: Math.min(4, dates.length)}, async () => {
     while (cursor < dates.length) {
@@ -397,16 +426,19 @@ Deno.serve(async (req: Request) => {
           };
           matchedGames++;
         }
-        dateDiagnostics.push({ date, eventCount: result.events.length, matchedGames });
+        dateDiagnostics.push({ date, eventCount: result.events.length, matchedGames, source: result.source });
         if (date < today) completedDates.push(date);
       } catch (error) {
-        failures.push(error instanceof Error ? error.message : String(error));
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("[espn-sync] date failed", date, message);
+        failures.push(message);
       }
     }
   });
   await Promise.all(workers);
 
   for (const date of completedDates) checkedDates[date] = true;
+  console.log("[espn-sync] result", JSON.stringify({today, requestedDates:dates, dateDiagnostics, failures, liveScoreCount:Object.keys(liveScores).length}));
   const syncAt = new Date().toISOString();
   const { error: saveError } = await admin.from("stb_pool_state").update({
     live_scores: liveScores,
