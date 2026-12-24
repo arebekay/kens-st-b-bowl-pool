@@ -281,7 +281,9 @@ function competitorNames(c: any): string[] {
 }
 function matchesTeam(poolName: string, competitor: any): boolean {
   const accepted = aliasesFor(poolName);
-  return competitorNames(competitor).some(n => accepted.has(n) || [...accepted].some(a => a.length > 5 && n.startsWith(a)));
+  return competitorNames(competitor).some(n =>
+    accepted.has(n) || [...accepted].some(a => a.length >= 3 && n.startsWith(a))
+  );
 }
 function localDateChicago(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -329,10 +331,12 @@ Deno.serve(async (req: Request) => {
     .eq("id", 1).single();
   if (readError || !row) return json({ error: "Could not read shared live-score state" }, 500);
 
+  const requestBody = await req.json().catch(() => ({}));
+  const force = requestBody?.force === true;
   const now = new Date();
   const updatedAt = row.live_scores_updated_at ? new Date(row.live_scores_updated_at).getTime() : 0;
   const cachedScores = row.live_scores ?? {};
-  if (updatedAt && now.getTime() - updatedAt < 35000) {
+  if (!force && updatedAt && now.getTime() - updatedAt < 35000) {
     return json({ ok: true, cached: true, live_scores: cachedScores, updated_at: row.live_scores_updated_at });
   }
 
@@ -357,6 +361,7 @@ Deno.serve(async (req: Request) => {
 
   const failures: string[] = [];
   const completedDates: string[] = [];
+  const dateDiagnostics: Array<{date:string;eventCount:number;matchedGames:number}> = [];
   let cursor = 0;
   const workers = Array.from({length: Math.min(4, dates.length)}, async () => {
     while (cursor < dates.length) {
@@ -364,6 +369,7 @@ Deno.serve(async (req: Request) => {
       try {
         const result = await fetchDate(date);
         const dayGames = SCHEDULE.filter(g => g.date === date);
+        let matchedGames = 0;
         for (const game of dayGames) {
           const event = result.events.find(e => {
             const competitors = e?.competitions?.[0]?.competitors ?? [];
@@ -389,7 +395,9 @@ Deno.serve(async (req: Request) => {
             eventId: String(event?.id ?? ""),
             updatedAt: now.toISOString(),
           };
+          matchedGames++;
         }
+        dateDiagnostics.push({ date, eventCount: result.events.length, matchedGames });
         if (date < today) completedDates.push(date);
       } catch (error) {
         failures.push(error instanceof Error ? error.message : String(error));
@@ -416,6 +424,8 @@ Deno.serve(async (req: Request) => {
     live_scores: liveScores,
     updated_at: syncAt,
     checked_dates: completedDates.length,
+    matched_score_count: Object.keys(liveScores).length,
+    diagnostics: { today, requested_dates: dates, date_results: dateDiagnostics },
     failures,
   });
 });
