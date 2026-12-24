@@ -1,34 +1,32 @@
 # Ken’s St. B Bowl Pool
 
-A standalone bowl-pool website transcribed from **2026 College St.B - Sheet1**. It includes the 17 participant columns, original picks, 17 championship total-points guesses, 41 listed games (including the championship), spreads, scoring weights, and payout structure.
+A bowl-pool website transcribed from **2026 College St.B - Sheet1**.
 
-## Publish the website with GitHub Pages
+- 17 participant columns with their original picks
+- 41 listed games, including the championship
+- 1 point for regular bowls, 2 points for playoff games, 3 points for the championship
+- Championship total-points tiebreaker
+- Payouts: $250 / $60 / $30
 
-1. Open the repository: <https://github.com/arebekay/kens-st-b-bowl-pool>.
-2. Choose **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Select branch **main** and folder **/(root)**, then save.
-5. GitHub will show the website URL on that same page. It should be: <https://arebekay.github.io/kens-st-b-bowl-pool/>.
+## Live site
 
-The site works in preview mode before a database is configured, but scores in preview mode are stored only in the current browser. Preview mode is useful for checking the display, not for a shared pool.
+https://arebekay.github.io/kens-st-b-bowl-pool/
 
-## Turn on shared scores and standings
+## Hosting and database
 
-The site uses Supabase for shared storage. The website needs only the Supabase **Project URL** and **anon/public key**. Never put a `service_role` or secret key in `config.js`.
+The site is hosted with GitHub Pages. Shared game results and standings are stored in Supabase.
 
-1. Create a Supabase project at <https://supabase.com/dashboard>.
-2. In Supabase, open **SQL Editor**.
-3. Open `supabase-setup.sql` in this repository. Replace `CHANGE-THIS-TO-A-PRIVATE-PIN` with a long private administrator PIN (preferably 12+ characters), then run the full script. Keep the PIN private.
-4. In Supabase **Project Settings → API**, copy the **Project URL** and **anon/public key**.
-5. Edit `config.js` in this GitHub repository. Set `POOL_SUPABASE_URL` to the Project URL and `POOL_SUPABASE_ANON_KEY` to the anon/public key. Save/commit the change.
-6. Reload the GitHub Pages site. The status banner should say the pool is connected.
-7. In **Setup**, enter the private administrator PIN and select **Unlock score entry**. The database checks the PIN when a change is saved. Lock score entry again when finished.
+- Supabase project: `kens-st-b-bowl-pool`
+- Hosting region: Ohio (US East 2)
+- Database default timezone: `America/Chicago` (Central Time)
+- Database pricing at creation: $0/month on the organization's Free plan
 
-Everyone can view the shared results and standings. Changes are saved to one shared Supabase row; visitors refresh automatically about every 30 seconds. Only a person with the private PIN can save shared scores or championship results. The PIN is checked against a salted hash stored in the database.
+The browser configuration in `config.js` contains only the Supabase project URL and public publishable key. Never place a Supabase service-role or secret key in this repository.
 
-## Source-sheet notes
+## Shared scoring
 
-- Participant labels use abbreviated first name plus last initial in the same column order as the sheet.
-- The spreadsheet does not name the championship teams. Championship picks remain the source’s letter codes; after the game, choose the winning code in **Setup** and enter the combined final points.
-- Apparent spelling or naming quirks in the source sheet are retained rather than guessed at.
-- No game scores have been pre-entered. Enter actual final scores in **Games**.
+Visitors can view the shared scores and standings. The administrator must unlock score entry in the Setup tab with the private administrator PIN. Do not commit that PIN to this repository.
+
+## Rebuilding the database
+
+`supabase-setup.sql` is a reference schema setup script. The live Supabase project has already been initialized separately. Do not run the reference script against the live database unless intentionally resetting/rebuilding the pool.
