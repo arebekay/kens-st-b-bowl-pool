@@ -25,8 +25,8 @@ The browser configuration in `config.js` contains only the Supabase project URL 
 
 ## Shared scoring
 
-Visitors can view the shared scores and standings. The administrator must unlock score entry in the Setup tab with the private administrator PIN. Do not commit that PIN to this repository.
+Visitors can view the shared scores and standings. The administrator must verify the private PIN in the Setup tab before entering results. Score writes go through the Supabase Edge Function at `supabase/functions/save-stb-pool-state/index.ts`; the function uses the project's server-side secret key, which is never exposed to the browser. Do not commit the administrator PIN to this repository.
 
 ## Rebuilding the database
 
-`supabase-setup.sql` is a reference schema setup script. The live Supabase project has already been initialized separately. Do not run the reference script against the live database unless intentionally resetting/rebuilding the pool.
+`supabase-setup.sql` is a reference schema setup script. The live Supabase project has already been initialized separately. Do not run the reference script against the live database unless intentionally rebuilding the pool. When rebuilding, securely seed the administrator PIN hash separately before enabling score entry.
