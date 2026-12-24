@@ -27,6 +27,17 @@ The browser configuration in `config.js` contains only the Supabase project URL 
 
 Visitors can view the shared scores and standings. The administrator must verify the private PIN in the Setup tab before entering results. Score writes go through the Supabase Edge Function at `supabase/functions/save-stb-pool-state/index.ts`; the function uses the project's server-side secret key, which is never exposed to the browser. Do not commit the administrator PIN to this repository.
 
+## Automatic ESPN scoring
+
+A second Supabase Edge Function, `sync-espn-scores`, checks ESPN's public college-football scoreboard feed and stores matched scores separately from administrator-entered results.
+
+- The website checks for score updates on a 60-second interval; shared score state is cached to avoid duplicate ESPN requests from multiple visitors.
+- In-progress scores contribute provisional standings. Scores become final when ESPN marks the game final.
+- Administrator-entered scores take priority over ESPN values and remain available as a manual fallback.
+- ESPN's scoreboard feed is unofficial/undocumented and can change. A matchup with no date on the source sheet cannot be matched automatically; the championship winner and total-points tiebreaker also remain manual because the pool sheet uses letter codes instead of named teams.
+
+Function source: `supabase/functions/sync-espn-scores/index.ts`.
+
 ## Rebuilding the database
 
 `supabase-setup.sql` is a reference schema setup script. The live Supabase project has already been initialized separately. Do not run the reference script against the live database unless intentionally rebuilding the pool. When rebuilding, securely seed the administrator PIN hash separately before enabling score entry.
