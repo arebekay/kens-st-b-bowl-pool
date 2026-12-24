@@ -14,7 +14,11 @@ create table if not exists public.stb_pool_state (
   results jsonb not null default '{}'::jsonb,
   actual_tiebreaker integer,
   championship_winner_code text,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  live_scores jsonb not null default '{}'::jsonb,
+  live_scores_updated_at timestamptz,
+  live_scores_sync_lock_until timestamptz,
+  live_scores_checked_dates jsonb not null default '{}'::jsonb
 );
 
 create table if not exists public.stb_pool_admin (
@@ -44,5 +48,34 @@ grant select on table public.stb_pool_state to anon, authenticated;
 -- insert into public.stb_pool_admin (id, pin_hash)
 -- values (1, 'PASTE_HASH_HERE')
 -- on conflict (id) do update set pin_hash = excluded.pin_hash;
+
+
+-- A short-lived database lock ensures only one browser visitor refreshes ESPN
+-- for the pool at a time. The function runs as the caller; only service_role
+-- receives permission to invoke it from the server-side Edge Function.
+create or replace function public.try_claim_espn_sync()
+returns boolean
+language plpgsql
+security invoker
+set search_path = public
+as $
+declare
+  affected_rows integer;
+begin
+  update public.stb_pool_state
+     set live_scores_sync_lock_until = now() + interval '2 minutes'
+   where id = 1
+     and (
+       live_scores_sync_lock_until is null
+       or live_scores_sync_lock_until < now()
+     );
+
+  get diagnostics affected_rows = row_count;
+  return affected_rows = 1;
+end;
+$;
+
+revoke all on function public.try_claim_espn_sync() from public, anon, authenticated;
+grant execute on function public.try_claim_espn_sync() to service_role;
 
 alter database postgres set timezone to 'America/Chicago';
