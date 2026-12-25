@@ -41,3 +41,21 @@ Function source: `supabase/functions/sync-espn-scores/index.ts`.
 ## Rebuilding the database
 
 `supabase-setup.sql` is a reference schema setup script. The live Supabase project has already been initialized separately. Do not run the reference script against the live database unless intentionally rebuilding the pool. When rebuilding, securely seed the administrator PIN hash separately before enabling score entry.
+
+
+## Independent friends pool
+
+A second, independent pool is published at:
+
+https://arebekay.github.io/kens-st-b-bowl-pool/friends/
+
+Source data: `2026 Bowl Friends - Sheet1 (1).pdf`.
+
+- 16 participant columns and 40 spread games
+- Regular bowls = 1 point; playoff games = 2 points
+- Championship game has no spread and is used only for winner-code tracking and the total-points tiebreaker
+- Payouts: $300 / $60 / $40
+- Separate `friends_pool_state` and `friends_pool_admin` tables; independent save and ESPN sync Edge Functions
+- The Friends pool is isolated from the St. B pool while using the same Supabase project and hosting domain
+
+The Friends sheet's Boca Raton selection for ChrL is recorded as Florida Atlantic (F). The tiebreaker row is transcribed as shown, including the nonnumeric `E 44` entry and one blank cell.
