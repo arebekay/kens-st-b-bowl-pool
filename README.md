@@ -58,4 +58,4 @@ Source data: `2026 Bowl Friends - Sheet1 (1).pdf`.
 - Separate `friends_pool_state` and `friends_pool_admin` tables; independent save and ESPN sync Edge Functions
 - The Friends pool is isolated from the St. B pool while using the same Supabase project and hosting domain
 
-The Friends sheet's Boca Raton selection for ChrL is recorded as Florida Atlantic (F). The tiebreaker row is transcribed as shown, including the nonnumeric `E 44` entry and one blank cell.
+The Friends sheet's Boca Raton selection for ChrL is recorded as Florida Atlantic (F). In the amended sheet, the sixth participant is named JudT (updated from Jim), JudT's championship total-points tiebreaker is 44, and JudT's Pinstripe pick is Virginia (V). JerE's tiebreaker entry is preserved as `E` as printed.
