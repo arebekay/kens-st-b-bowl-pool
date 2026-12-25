@@ -123,7 +123,7 @@ const SCHEDULE = [
   },
   {
     "id": 19,
-    "date": "2026-12-15",
+    "date": "2026-12-24",
     "favorite": "UNLV",
     "dog": "San Diego St"
   },
@@ -391,12 +391,11 @@ Deno.serve(async (req: Request) => {
   const dates = [...new Set(SCHEDULE.map(g => g.date))]
     .filter(date => date <= today)
     .filter(date => {
-      if (date < today && checkedDates[date]) return false;
-      if (date === today) {
-        const todaysGames = SCHEDULE.filter(g => g.date === date);
-        return !todaysGames.every(g => liveScores[String(g.id)]?.status === "final");
-      }
-      return true;
+      const scheduledGames = SCHEDULE.filter(g => g.date === date);
+      // Recheck previously queried dates whenever any scheduled pool game is still missing or not final.
+      // This lets amended spreadsheet dates (such as the Hawaii Bowl moved onto 12/24)
+      // be picked up even when another game on that date was already checked.
+      return !scheduledGames.every(g => liveScores[String(g.id)]?.status === "final");
     })
     .sort();
 
